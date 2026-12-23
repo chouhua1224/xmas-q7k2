@@ -27,6 +27,14 @@ h2{margin:0 0 10px;font-size:22px}
 .small{font-size:14px;opacity:.8;line-height:1.5}
 .wait{text-align:center;font-size:22px;line-height:1.7;padding:20px 6px}
 .wait .e{font-size:56px}
+.die{background:#fff;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);box-sizing:border-box;box-shadow:0 8px 0 #c9c9c9,0 10px 24px rgba(0,0,0,.4);margin:0 auto}
+.dbtn{display:block;margin:18px auto 0;border:0;background:none;padding:0;animation:wob 1.2s infinite}
+.dbtn:active .die{transform:scale(.88)}
+@keyframes wob{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
+.tumble{animation:tumble .35s linear infinite}
+@keyframes tumble{0%{transform:rotate(0) translateY(0)}25%{transform:rotate(90deg) translateY(-18px)}50%{transform:rotate(180deg) translateY(0)}75%{transform:rotate(270deg) translateY(-18px)}100%{transform:rotate(360deg)}}
+.land{animation:land .6s cubic-bezier(.3,1.6,.5,1)}
+@keyframes land{from{transform:scale(.4) rotate(-40deg)}to{transform:none}}
 </style></head><body>
 <div class="top"><span class="dot" id="dot"></span><b>🎄 聖誕遊戲 答題機</b><span>12/25 國一</span></div>
 <div class="wrap" id="app"></div>
@@ -68,13 +76,19 @@ function net(){const ok=clients.some(c=>c.connected);document.getElementById("do
 let rolling=0;
 function rkey(d){return KEY+"-roll-"+(d.at||0)+"-"+d.turn}
 function myRoll(d){const v=localStorage.getItem(rkey(d));return v?+v:0}
-function doRoll(){const d=D();if(!st||st.sk!=="dice"||d.turn!==me||d.roll||myRoll(d)||rolling)return;rolling=1;let k=0;
-  const n=1+Math.floor(Math.random()*6);const t=setInterval(()=>{const el=document.getElementById("rd");if(el)el.textContent=["⚀","⚁","⚂","⚃","⚄","⚅"][Math.floor(Math.random()*6)];
-    if(++k>=14){clearInterval(t);rolling=0;localStorage.setItem(rkey(d),n);clients.forEach(c=>{if(c.connected)c.publish(STU_TOPIC,JSON.stringify({tm:me,roll:n,at:Date.now()}),{qos:1})});render()}},90)}
-function rollUI(d){const n=myRoll(d),F=["","⚀","⚁","⚂","⚃","⚄","⚅"];
-  if(rolling)return `<div class="card wait"><div id="rd" style="font-size:150px;line-height:1">🎲</div>擲骰中…</div>`;
-  if(n)return `<div class="card wait"><div style="font-size:150px;line-height:1">${F[n]}</div><div style="font-size:40px;font-weight:900;color:#f5c542">${n} 點！</div>大聲告訴老師：「我們擲到 ${n}」<div class="small">老師按下題目後，這裡會出現 A B C D</div></div>`;
-  return `<div class="card wait"><b>輪到你們了！</b><br>按下面的骰子擲一次（只能擲一次）<button onclick="doRoll()" style="display:block;margin:16px auto 0;border:0;border-radius:24px;background:#fff;font-size:110px;line-height:1;padding:16px 26px">🎲</button></div>`}
+const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function die(n,sz){return `<div class="die" style="width:${sz}px;height:${sz}px;border-radius:${sz*.18}px;padding:${sz*.12}px">${[...Array(9)].map((_,k)=>`<div style="display:flex;align-items:center;justify-content:center">${PIPS[n].includes(k)?`<span style="width:${sz*.18}px;height:${sz*.18}px;border-radius:50%;background:${n===1||n===6?"#C8102E":"#222"}"></span>`:""}</div>`).join("")}</div>`}
+function doRoll(){const d=D();if(!st||st.sk!=="dice"||d.turn!==me||d.roll||myRoll(d)||rolling)return;rolling=1;try{navigator.vibrate&&navigator.vibrate([40,40,40])}catch(e){}
+  const n=1+Math.floor(Math.random()*6);
+  // 先跟大螢幕說「開始擲了」，大螢幕跟著轉
+  clients.forEach(c=>{if(c.connected)c.publish(STU_TOPIC,JSON.stringify({tm:me,rolling:1,at:Date.now()}),{qos:1})});
+  render();let k=0;const t=setInterval(()=>{const el=document.getElementById("rd");if(el)el.innerHTML=die(1+Math.floor(Math.random()*6),170);
+    if(++k>=18){clearInterval(t);rolling=0;localStorage.setItem(rkey(d),n);try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+      clients.forEach(c=>{if(c.connected)c.publish(STU_TOPIC,JSON.stringify({tm:me,roll:n,at:Date.now()}),{qos:1})});render()}},100)}
+function rollUI(d){const n=myRoll(d);
+  if(rolling)return `<div class="card wait"><div id="rd" class="tumble" style="display:inline-block;margin:36px 0 10px">${die(1+Math.floor(Math.random()*6),170)}</div><div style="font-size:26px;font-weight:900;margin-top:14px">擲骰中…</div></div>`;
+  if(n)return `<div class="card wait"><div class="land" style="display:inline-block">${die(n,170)}</div><div style="font-size:44px;font-weight:900;color:#f5c542;margin-top:10px">${n} 點！</div>大聲告訴老師：「我們擲到 ${n}」<div class="small">老師按下題目後，這裡會出現 A B C D</div></div>`;
+  return `<div class="card wait"><b>輪到你們了！</b><br>點下面的骰子擲一次（只能擲一次）<button class="dbtn" onclick="doRoll()">${die(5,150)}<div style="font-size:22px;font-weight:900;color:#fff;margin-top:12px">👆 點我擲骰子</div></button></div>`}
 let hlSent=null;
 function hlSend(g){const H=st&&st.hl;if(!H||st.sk!=="hl"||H.turn!==me||H.cur<0||!H.val)return;if(hlSent&&hlSent.cur===H.cur&&hlSent.at0===H.at)return;
   const m=JSON.stringify({tm:me,hl:g,cur:H.cur,at:Date.now()});clients.forEach(c=>{if(c.connected)c.publish(STU_TOPIC,m,{qos:1})});hlSent={cur:H.cur,at0:H.at,g,t:Date.now()};render();setTimeout(render,5200)}
