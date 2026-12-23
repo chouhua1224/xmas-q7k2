@@ -64,10 +64,11 @@ const COLORS=["#e53935","#1e88e5","#43a047","#fb8c00","#8e24aa","#00897b","#d81b
 const NAMES=["第一組","第二組","第三組","第四組","第五組","第六組","第七組","第八組"];
 const MQ_TOPIC="xmasgame/"+CFG.topic+"/state",STU_TOPIC="xmasgame/"+CFG.topic+"/stu",DSEC=10;
 const KEY="xmas-stu-"+CFG.topic;
-let st=null,me=(()=>{const v=localStorage.getItem(KEY);return v===null?-1:+v})(),sent=null,clients=[];
+let st=null,me=-1,pend=-1,sent=null,clients=[];
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function teams(){return st&&st.teams?st.teams:NAMES.slice(0,CFG.n).map(n=>({name:n}))}
-function pickTeam(i){me=i;localStorage.setItem(KEY,i);render()}
+function pickTeam(i){pend=i;render()}
+function confirmTeam(ok){if(ok)me=pend;pend=-1;render()}
 function D(){return (st&&st.dice)||{}}
 function send(i){const d=D();if(!st||st.sk!=="dice"||d.turn!==me)return;const m=JSON.stringify({tm:me,r:d.roll,q:d.q,i,at:Date.now()});
   let n=0;clients.forEach(c=>{if(c.connected){c.publish(STU_TOPIC,m,{qos:1});n++}});
@@ -125,9 +126,11 @@ function semUI(){const S=st.sem||{g:[],p:0},T=teams(),turn=T[S.turn]?T[S.turn].n
   if(top.length)h+=`<div class="small" style="margin-top:6px">🔥 最接近：${top.map(x=>`${esc(x.w)} ${x.p}%`).join("、")}</div>`;
   return h+`</div>`}
 function render(){const A=document.getElementById("app"),T=teams();
-  if(me<0||me>=T.length){A.innerHTML=`<div class="card"><h2>你們是哪一組？</h2><div class="small" style="margin-bottom:12px">點自己的組別（之後可以按「換組」改）</div>
+  if(me<0&&pend>=0&&T[pend]){A.innerHTML=`<div class="card" style="text-align:center"><h2>確定是 <span style="color:${COLORS[pend]};background:#fff;border-radius:10px;padding:0 10px">${esc(T[pend].name)}</span> 嗎？</h2><div class="small" style="margin-bottom:14px">選了就<b>不能再改</b>，按錯要重新整理網頁</div>
+    <div class="teams"><button style="background:#888" onclick="confirmTeam(0)">重選</button><button style="background:${COLORS[pend]}" onclick="confirmTeam(1)">✔ 確定</button></div></div>`;return}
+  if(me<0||me>=T.length){A.innerHTML=`<div class="card"><h2>你們是哪一組？</h2><div class="small" style="margin-bottom:12px">點自己的組別，選了就不能改喔</div>
     <div class="teams">${T.map((t,i)=>`<button style="background:${COLORS[i]}" onclick="pickTeam(${i})">${esc(t.name)}</button>`).join("")}</div></div>`;return}
-  let h=`<div class="me"><span class="sw" style="background:${COLORS[me]}"></span>我是 <b>${esc(T[me].name)}</b><button onclick="pickTeam(-1)">換組</button></div>`;
+  let h=`<div class="me"><span class="sw" style="background:${COLORS[me]}"></span>我是 <b>${esc(T[me].name)}</b></div>`;
   if(!st){A.innerHTML=h+`<div class="card wait"><div class="e">📡</div>連線中，請稍等…<div class="small">一直連不上的話，請確認手機有網路</div></div>`;return}
   const d=D();
   if(st.sk==="hl"&&CFG.stu.includes("hl")){A.innerHTML=h+hlUI();return}
