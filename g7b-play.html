@@ -65,6 +65,16 @@ function send(i){const d=D();if(!st||st.sk!=="dice"||d.turn!==me)return;const m=
   let n=0;clients.forEach(c=>{if(c.connected){c.publish(STU_TOPIC,m,{qos:1});n++}});
   sent={r:d.roll,q:d.q,i,at:Date.now(),ok:n>0};render();setTimeout(render,5200)}
 function net(){const ok=clients.some(c=>c.connected);document.getElementById("dot").className="dot "+(ok?"ok":"bad")}
+let rolling=0;
+function rkey(d){return KEY+"-roll-"+(d.at||0)+"-"+d.turn}
+function myRoll(d){const v=localStorage.getItem(rkey(d));return v?+v:0}
+function doRoll(){const d=D();if(!st||st.sk!=="dice"||d.turn!==me||d.roll||myRoll(d)||rolling)return;rolling=1;let k=0;
+  const n=1+Math.floor(Math.random()*6);const t=setInterval(()=>{const el=document.getElementById("rd");if(el)el.textContent=["⚀","⚁","⚂","⚃","⚄","⚅"][Math.floor(Math.random()*6)];
+    if(++k>=14){clearInterval(t);rolling=0;localStorage.setItem(rkey(d),n);clients.forEach(c=>{if(c.connected)c.publish(STU_TOPIC,JSON.stringify({tm:me,roll:n,at:Date.now()}),{qos:1})});render()}},90)}
+function rollUI(d){const n=myRoll(d),F=["","⚀","⚁","⚂","⚃","⚄","⚅"];
+  if(rolling)return `<div class="card wait"><div id="rd" style="font-size:150px;line-height:1">🎲</div>擲骰中…</div>`;
+  if(n)return `<div class="card wait"><div style="font-size:150px;line-height:1">${F[n]}</div><div style="font-size:40px;font-weight:900;color:#f5c542">${n} 點！</div>大聲告訴老師：「我們擲到 ${n}」<div class="small">老師按下題目後，這裡會出現 A B C D</div></div>`;
+  return `<div class="card wait"><b>輪到你們了！</b><br>按下面的骰子擲一次（只能擲一次）<button onclick="doRoll()" style="display:block;margin:16px auto 0;border:0;border-radius:24px;background:#fff;font-size:110px;line-height:1;padding:16px 26px">🎲</button></div>`}
 function render(){const A=document.getElementById("app"),T=teams();
   if(me<0||me>=T.length){A.innerHTML=`<div class="card"><h2>你們是哪一組？</h2><div class="small" style="margin-bottom:12px">點自己的組別（之後可以按「換組」改）</div>
     <div class="teams">${T.map((t,i)=>`<button style="background:${COLORS[i]}" onclick="pickTeam(${i})">${esc(t.name)}</button>`).join("")}</div></div>`;return}
@@ -74,7 +84,7 @@ function render(){const A=document.getElementById("app"),T=teams();
   if(st.sk!=="dice"){A.innerHTML=h+`<div class="card wait"><div class="e">🎄</div>現在還不是命運骰子時間<br>看大螢幕，等老師換頁</div>`;return}
   const turn=T[d.turn]?T[d.turn].name:"";
   if(d.roll===6){A.innerHTML=h+`<div class="card wait"><div class="e">🃏</div>${esc(turn)} 抽到<b>命運卡</b>！<br>看大螢幕</div>`;return}
-  if(!(d.roll>=1&&d.roll<=5)||d.q<0){A.innerHTML=h+(d.turn===me?`<div class="card wait"><div class="e">🎲</div><b>輪到你們了！</b><br>派一個人上台擲骰子</div>`:`<div class="card wait"><div class="e">⏳</div>現在輪到 <b>${esc(turn)}</b><br>等他們擲骰子</div>`);return}
+  if(!(d.roll>=1&&d.roll<=5)||d.q<0){A.innerHTML=h+(d.turn===me?rollUI(d):`<div class="card wait"><div class="e">⏳</div>現在輪到 <b>${esc(turn)}</b><br>等他們擲骰子</div>`);return}
   const c=CFG.dice[d.roll-1],q=c.qs[d.q],mine=d.turn===me,picked=d.pick!=null&&d.pick>=0;
   const left=d.t0?Math.max(0,Math.ceil((q.sec||DSEC)-(Date.now()-d.t0)/1000)):null;
   h+=`<div class="card"><span class="cat">${d.roll}・${esc(c.name)}（${c.pts} 分）</span><div class="q">${esc(q.q)}</div>`;
