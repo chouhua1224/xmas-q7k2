@@ -88,7 +88,7 @@ function doRoll(){const d=D();if(!st||st.sk!=="dice"||d.turn!==me||d.roll||myRol
       clients.forEach(c=>{if(c.connected)c.publish(STU_TOPIC,JSON.stringify({tm:me,roll:n,at:Date.now()}),{qos:1})});render()}},100)}
 function rollUI(d){const n=myRoll(d);
   if(rolling)return `<div class="card wait"><div id="rd" class="tumble" style="display:inline-block;margin:36px 0 10px">${die(1+Math.floor(Math.random()*6),170)}</div><div style="font-size:26px;font-weight:900;margin-top:14px">擲骰中…</div></div>`;
-  if(n)return `<div class="card wait"><div class="land" style="display:inline-block">${die(n,170)}</div><div style="font-size:44px;font-weight:900;color:#f5c542;margin-top:10px">${n} 點！</div>大聲告訴老師：「我們擲到 ${n}」<div class="small">老師按下題目後，這裡會出現 A B C D</div></div>`;
+  if(n)return `<div class="card wait"><div class="land" style="display:inline-block">${die(n,170)}</div><div style="font-size:44px;font-weight:900;color:#f5c542;margin-top:10px">${n} 點！</div>題目馬上出現，看大螢幕！<div class="small">這裡也會出現 A B C D 讓你們答題</div></div>`;
   return `<div class="card wait"><b>輪到你們了！</b><br>點下面的骰子擲一次（只能擲一次）<button class="dbtn" onclick="doRoll()">${die(5,150)}<div style="font-size:22px;font-weight:900;color:#fff;margin-top:12px">👆 點我擲骰子</div></button></div>`}
 let hlSent=null;
 function hlSend(g){const H=st&&st.hl;if(!H||st.sk!=="hl"||H.turn!==me||H.cur<0||!H.val)return;if(hlSent&&hlSent.cur===H.cur&&hlSent.at0===H.at)return;
